@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Renders the Text-style menu-bar strip (`MenuBarContent`) into a template `NSImage` for the
-/// `MenuBarExtra` label: provider mark + bare value for a single metric, or a tight labeled stack for
-/// two. Black-on-clear so macOS tints it for light/dark; sized to its natural width. The image is built
+/// `MenuBarExtra` label: provider mark + bare value for a single metric, a tight labeled stack for
+/// two, or two one-value providers stacked with a small mark per line. Black-on-clear so macOS tints it for light/dark; sized to its natural width. The image is built
 /// outside the `label:` view builder (an `ImageRenderer` inline there throws obscure errors).
 @MainActor
 enum MenuBarStripRenderer {
@@ -195,10 +195,14 @@ private struct MenuBarTextStrip: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            ForEach(content.groups, id: \.providerID) { group in
-                HStack(spacing: 4) {
-                    glyph(group.icon)
-                    metricsView(group.metrics, providerID: group.providerID)
+            ForEach(content.slots, id: \.first?.providerID) { slot in
+                if slot.count == 1, let group = slot.first {
+                    HStack(spacing: 4) {
+                        glyph(group.icon)
+                        metricsView(group.metrics, providerID: group.providerID)
+                    }
+                } else {
+                    pairedView(slot)
                 }
             }
         }
@@ -230,6 +234,24 @@ private struct MenuBarTextStrip: View {
             .font(.system(size: 10, weight: .semibold))
             .fixedSize()
         }
+    }
+
+    /// Two one-value providers on two tight lines, each led by its own small mark so the lines stay
+    /// tellable apart. Values right-align so both gauges line up, as in a two-metric stack.
+    private func pairedView(_ slot: [MenuBarContent.Group]) -> some View {
+        Grid(alignment: .trailing, horizontalSpacing: 3, verticalSpacing: -2) {
+            ForEach(slot, id: \.providerID) { group in
+                GridRow {
+                    glyph(group.icon, side: Self.pairedGlyphSide)
+                    Text(group.metrics.first?.value ?? "")
+                    if let metric = group.metrics.first {
+                        segments(metric, providerID: group.providerID, height: 7)
+                    }
+                }
+            }
+        }
+        .font(.system(size: 10, weight: .semibold))
+        .fixedSize()
     }
 
     /// A five-segment gauge beside a bounded value: anything above zero lights at least one segment,
@@ -267,15 +289,17 @@ private struct MenuBarTextStrip: View {
     /// floating small in the middle. `ProviderIconShape` already normalizes every mark to its true
     /// bounding box, so a near-zero `inset` here makes each provider fill this box uniformly.
     private static let glyphSide: CGFloat = 16
+    /// The per-line mark in a paired slot: about a line of the 10pt stack tall.
+    private static let pairedGlyphSide: CGFloat = 9
 
     @ViewBuilder
-    private func glyph(_ icon: IconSource) -> some View {
+    private func glyph(_ icon: IconSource, side: CGFloat = Self.glyphSide) -> some View {
         if let mark = ProviderMarks.mark(for: icon.providerID) {
             ProviderIconShape(mark: mark, inset: 0.04)
                 .fill(ink)
-                .frame(width: Self.glyphSide, height: Self.glyphSide)
+                .frame(width: side, height: side)
         } else {
-            Circle().fill(ink).frame(width: Self.glyphSide - 1, height: Self.glyphSide - 1)
+            Circle().fill(ink).frame(width: side - 1, height: side - 1)
         }
     }
 }

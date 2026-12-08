@@ -129,7 +129,8 @@ final class CommandLineToolInstallerTests: XCTestCase {
         let helpers = [
             "/Applications/OpenUsage.app/Contents/Helpers/openusage",
             "/Users/me/Dev/openusage/dist/OpenUsage.app/Contents/Helpers/openusage",
-            "/Applications/OpenUsage Beta.app/Contents/Helpers/openusage"
+            "/Applications/OpenUsage Beta.app/Contents/Helpers/openusage",
+            "/Applications/koko.openusage.app/Contents/Helpers/openusage"
         ]
         let others = [
             "/Applications/OpenUsage.app/Contents/MacOS/openusage",

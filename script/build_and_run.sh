@@ -13,7 +13,9 @@ set -euo pipefail
 #   - includes the development-only Sample Data switch and a signed sibling demo app. Production
 #     release builds never receive the compile flag or the sibling app.
 #
-# Usage: script/build_and_run.sh [run|build|logs|verify]
+# Usage: script/build_and_run.sh [run|build|logs|verify|install]
+#   install  builds this fork's own app (koko.openusage, com.diegorv.openusage) with no Sparkle feed,
+#            so upstream releases never update over it, copies it to /Applications, and launches it
 # Env:   CODESIGN_IDENTITY  override signing identity (exact name or hash)
 #        CONFIG             "release" (default) or "debug"
 #        BUNDLE_ID          defaults to com.robinebers.openusage.dev; other identities omit demo code
@@ -23,6 +25,10 @@ CONFIG="${CONFIG:-release}"
 
 TARGET_NAME="OpenUsage"                 # SwiftPM target / binary name
 APP_DISPLAY="OpenUsage"                 # user-facing app name
+if [ "$MODE" = "install" ]; then
+  APP_DISPLAY="koko.openusage"
+  BUNDLE_ID="com.diegorv.openusage"
+fi
 BUNDLE_ID="${BUNDLE_ID:-com.robinebers.openusage.dev}"
 DEMO_BUNDLE_ID="com.robinebers.openusage.dev.demo"
 DEVELOPMENT_BUILD=false
@@ -47,9 +53,12 @@ DEMO_APP_BINARY="$DEMO_APP_BUNDLE/Contents/MacOS/$TARGET_NAME"
 CLI_BINARY="$APP_HELPERS/openusage"
 INFO_PLIST="$APP_CONTENTS/Info.plist"
 SIGN_ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.local.entitlements.plist"
+# An installed app must not allow debugger attachment (get-task-allow).
+[ "$MODE" = "install" ] && SIGN_ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.install.entitlements.plist"
 
 # Stop only the dev builds staged here, never an installed OpenUsage with the same executable name.
 pkill -f "^$APP_BINARY" >/dev/null 2>&1 || true
+[ "$MODE" = "install" ] && { pkill -f "^/Applications/$APP_DISPLAY.app/Contents/MacOS/$TARGET_NAME" >/dev/null 2>&1 || true; }
 if "$DEVELOPMENT_BUILD"; then pkill -f "^$DEMO_APP_BINARY" >/dev/null 2>&1 || true; fi
 
 echo "==> swift build ($CONFIG)"
@@ -239,12 +248,22 @@ case "$MODE" in
   build)
     : # build + stage + sign only
     ;;
+  install)
+    if [ -z "$CODESIGN_IDENTITY" ]; then
+      echo "install needs a signing identity; refusing to install an ad-hoc build" >&2
+      exit 1
+    fi
+    rm -rf "/Applications/$APP_DISPLAY.app"
+    /usr/bin/ditto "$APP_BUNDLE" "/Applications/$APP_DISPLAY.app"
+    /usr/bin/open -n "/Applications/$APP_DISPLAY.app"
+    echo "==> installed and launched /Applications/$APP_DISPLAY.app"
+    ;;
   logs)
     launch_app
     /usr/bin/log stream --info --style compact --predicate "process == \"$TARGET_NAME\""
     ;;
   *)
-    echo "usage: $0 [run|build|logs|verify]" >&2
+    echo "usage: $0 [run|build|logs|verify|install]" >&2
     exit 2
     ;;
 esac

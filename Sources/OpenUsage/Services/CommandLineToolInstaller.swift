@@ -74,12 +74,13 @@ final class CommandLineToolInstaller {
         }
     }
 
-    /// Every OpenUsage installer links the command to `<OpenUsage….app>/Contents/Helpers/openusage`.
+    /// Every OpenUsage installer links the command to `<…OpenUsage….app>/Contents/Helpers/openusage`.
+    /// The name only has to contain "openusage", so this fork's `koko.openusage.app` counts too.
     static func isOpenUsageHelper(_ path: String) -> Bool {
         let components = (path as NSString).pathComponents
         guard components.count >= 4, Array(components.suffix(3)) == ["Contents", "Helpers", "openusage"] else { return false }
         let bundle = components[components.count - 4]
-        return bundle.hasPrefix("OpenUsage") && bundle.hasSuffix(".app")
+        return bundle.localizedCaseInsensitiveContains("openusage") && bundle.hasSuffix(".app")
     }
 
     private func handle(_ result: OperationResult, failure: (LocalizedStringResource) -> LocalizedStringResource) {

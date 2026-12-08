@@ -37,6 +37,8 @@ Open [Settings → Display](../assets/menu-bar-display.png) to change these opti
   [readings to show](menu-bar.md#max-accounts-shown) counts once, in All Usage order.
 - **Show Priority Only.** Show [selected readings](menu-bar.md#show-priority-only) only while they
   appear on Priority. Off on a new install.
+- **Bar Colors.** How the menu bar's [gauges](menu-bar.md#bar-colors) are colored: Monochrome,
+  Alerts Only, Provider Colors, or Custom. Monochrome by default.
 
 See [Upgrading from 0.8.1](menu-bar.md#upgrading-from-081) for how pins and menu bar settings
 carry over and what happens if you go back.

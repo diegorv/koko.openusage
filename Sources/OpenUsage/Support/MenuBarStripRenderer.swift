@@ -11,6 +11,10 @@ enum MenuBarStripRenderer {
             fallback?.accessibilityDescription = content.accessibilityText
             return fallback
         }
+        let colors = content.barColors
+        if colors.mode != .monochrome, content.items.contains(where: { colors.color(for: $0) != nil }) {
+            return coloredImage(columns: columns, content: content)
+        }
         let renderer = ImageRenderer(content: MenuBarTextStrip(columns: columns, updateAvailable: content.updateAvailable))
         renderer.scale = 2
         guard let rendered = renderer.cgImage else { return nil }
@@ -20,6 +24,36 @@ enum MenuBarStripRenderer {
             size: NSSize(width: CGFloat(cgImage.width) / renderer.scale, height: CGFloat(cgImage.height) / renderer.scale)
         )
         image.isTemplate = true
+        image.accessibilityDescription = content.accessibilityText
+        return image
+    }
+
+    /// A template image can't carry color, so a colored strip renders twice with one layout: a mask of
+    /// everything but the colored segments, filled with the label color at draw time so it still follows
+    /// the menu bar's light or dark look, and the colored segments on top.
+    private static func coloredImage(columns: [MenuBarStripLayout.Column], content: MenuBarContent) -> NSImage? {
+        let colors = content.barColors
+        let mask = ImageRenderer(content: MenuBarTextStrip(columns: columns, updateAvailable: content.updateAvailable, layer: .mask(colors)))
+        let color = ImageRenderer(content: MenuBarTextStrip(columns: columns, updateAvailable: content.updateAvailable, layer: .color(colors)))
+        mask.scale = 2
+        color.scale = 2
+        guard let maskImage = mask.cgImage, let colorImage = color.cgImage else { return nil }
+        let full = CGRect(x: 0, y: 0, width: maskImage.width, height: maskImage.height)
+        let bounds = (visibleBounds(of: maskImage) ?? full).union(visibleBounds(of: colorImage) ?? full)
+        guard let trimmedMask = maskImage.cropping(to: bounds), let trimmedColor = colorImage.cropping(to: bounds) else {
+            return nil
+        }
+        let image = NSImage(size: NSSize(width: bounds.width / mask.scale, height: bounds.height / mask.scale), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
+            context.clip(to: rect, mask: trimmedMask)
+            NSColor.labelColor.setFill()
+            rect.fill()
+            context.restoreGState()
+            context.draw(trimmedColor, in: rect)
+            return true
+        }
+        image.isTemplate = false
         image.accessibilityDescription = content.accessibilityText
         return image
     }
@@ -80,10 +114,25 @@ enum MenuBarStripRenderer {
     }
 }
 
+/// Which pass of the strip to draw. `.template` is the single monochrome render. A colored strip draws
+/// `.mask` (everything but the colored lit segments) and `.color` (only those segments).
+private enum StripLayer {
+    case template
+    case mask(GaugeColors)
+    case color(GaugeColors)
+}
+
 private struct MenuBarTextStrip: View {
     private typealias Layout = MenuBarStripLayout
     let columns: [MenuBarStripLayout.Column]
     let updateAvailable: Bool
+    var layer: StripLayer = .template
+
+    /// The color pass keeps the layout but draws only the colored segments.
+    private var inkOpacity: Double {
+        if case .color = layer { return 0 }
+        return 1
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -92,13 +141,14 @@ private struct MenuBarTextStrip: View {
                     .renderingMode(.template)
                     .resizable()
                     .frame(width: Layout.markSize, height: Layout.markSize)
+                    .opacity(inkOpacity)
             }
             ForEach(columns) { column in
                 HStack(spacing: Layout.markGap) {
-                    if let provider = column.mark { mark(provider) }
+                    if let provider = column.mark { mark(provider).opacity(inkOpacity) }
                     VStack(alignment: .trailing, spacing: 0) {
-                        ForEach(column.items) { item in
-                            Text(item.value).fixedSize()
+                        ForEach(Array(column.items.enumerated()), id: \.element.id) { index, item in
+                            line(item, lineMark: column.lineMarks?[index], in: column)
                                 .frame(height: column.items.count == 2 ? 10 : nil)
                         }
                     }
@@ -112,6 +162,50 @@ private struct MenuBarTextStrip: View {
         .lineLimit(1)
         .fixedSize()
         .compositingGroup()
+    }
+
+    private func line(_ item: MenuBarContent.Item, lineMark: Provider?, in column: MenuBarStripLayout.Column) -> some View {
+        HStack(spacing: Layout.lineGap) {
+            if let lineMark {
+                Image(nsImage: ProviderMarks.image(for: lineMark.icon, side: Layout.lineMarkSize, inset: 0.04))
+                    .renderingMode(.template)
+                    .opacity(inkOpacity)
+            }
+            Text(item.value).fixedSize()
+                .frame(width: column.valueWidth, alignment: .trailing)
+                .opacity(inkOpacity)
+            if column.hasGauges {
+                gauge(item, height: column.items.count == 2 ? 7 : 10)
+            }
+        }
+    }
+
+    /// Five segments beside a value with a limit. Anything above zero lights at least one, so a barely
+    /// used window never reads as idle.
+    private func gauge(_ item: MenuBarContent.Item, height: CGFloat) -> some View {
+        let fraction = min(max(item.fraction ?? 0, 0), 1)
+        let lit = fraction <= 0 ? 0 : max(1, Int((fraction * Double(Layout.segmentCount)).rounded()))
+        return HStack(spacing: Layout.segmentSpacing) {
+            ForEach(0..<Layout.segmentCount, id: \.self) { index in
+                Rectangle()
+                    .fill(segmentFill(lit: index < lit, item: item))
+                    .frame(width: Layout.segmentWidth, height: height)
+            }
+        }
+        .opacity(item.fraction == nil ? 0 : 1)
+    }
+
+    private func segmentFill(lit: Bool, item: MenuBarContent.Item) -> Color {
+        let plain = Color.black.opacity(lit ? 1 : 0.3)
+        switch layer {
+        case .template:
+            return plain
+        case .mask(let colors):
+            return lit && colors.color(for: item) != nil ? .clear : plain
+        case .color(let colors):
+            guard lit, let color = colors.color(for: item) else { return .clear }
+            return color
+        }
     }
 
     private func mark(_ provider: Provider) -> some View {

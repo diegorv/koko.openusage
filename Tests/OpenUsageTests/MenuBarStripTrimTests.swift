@@ -65,8 +65,9 @@ final class MenuBarStripTrimTests: XCTestCase {
     }
 
     func testHiddenReadingsAddNoCounterOrExtraWidth() throws {
-        let one = MenuBarContent(items: [item("claude.session", "Session", "99%")])
-        let two = MenuBarContent(items: [item("claude.session", "Session", "99%"), item("claude@2.weekly", "Weekly", "87%")])
+        // Two accounts of one provider carry initials, so they keep a mark each instead of sharing a column.
+        let one = MenuBarContent(items: [item("claude.session", "Session", "99%", badge: "P")])
+        let two = MenuBarContent(items: [item("claude.session", "Session", "99%", badge: "P"), item("claude@2.weekly", "Weekly", "87%", badge: "W")])
         var narrow = two
         narrow.availableWidth = try XCTUnwrap(MenuBarStripLayout.columns(for: one).first?.totalWidth)
 

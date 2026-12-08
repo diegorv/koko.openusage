@@ -1,5 +1,10 @@
 # OpenUsage
 
+> **This fork (koko.openusage)** follows [robinebers/openusage](https://github.com/robinebers/openusage)
+> with a few changes: telemetry is off until you turn it on ([Privacy](docs/privacy.md#anonymous-telemetry)),
+> the menu bar has segmented gauges, [Bar Colors](docs/menu-bar.md#bar-colors), and shared columns, and
+> `script/build_and_run.sh install` installs it as `koko.openusage.app`, outside upstream's updates.
+
 Track your AI coding subscriptions from the macOS menu bar.
 The dashboard opens above the current app’s windows.
 
@@ -57,7 +62,9 @@ files, or logs. See [Accounts](docs/accounts.md). Coming from 0.7.x? See
 - **Menu bar.** Show up to three accounts by default. The [starting readings](docs/menu-bar.md#what-appears)
   follow your plan. For example, a Claude account with only Weekly shows Weekly on its own.
   Change **Max Accounts Shown** or **Show Priority Only** in [Settings → Display](docs/settings.md#menu-bar).
-  Uncheck every reading in **Customize** for just the app icon.
+  Uncheck every reading in **Customize** for just the app icon. Each reading with a limit has a
+  small segmented gauge, colored by [Bar Colors](docs/menu-bar.md#bar-colors), and two accounts
+  with one reading each share a column.
 - **Priority.** What's running low, what's used up, and which accounts need you.
 - **All Usage.** Every account and limit in one place, with resets, your pace, and an optional mark
   where an even pace would be.

@@ -61,6 +61,21 @@ Readings from one account share a provider icon. Read each pair from top to bott
 move right. A value without a partner appears larger. Full names are available in All Usage
 and through VoiceOver.
 
+Two neighboring accounts that show one reading each share a column, with a small provider icon on
+each line. Accounts that show initials keep their own icon instead.
+
+A five-segment gauge follows each reading with a limit. It fills the way the value reads, used or
+left. Balances have no gauge.
+
+## Bar Colors
+
+In **Settings → Display → Menu Bar**, choose how the gauges are colored:
+
+- **Monochrome** (default) follows the menu bar's text color.
+- **Alerts Only** turns a gauge amber from 80% used and red from 95% used.
+- **Provider Colors** uses each provider's color, with the same alerts.
+- **Custom** uses the color you pick under **Bar Color**, with the same alerts.
+
 If you have several accounts with one provider, the menu bar icons show account initials.
 If initials repeat, OpenUsage uses a second letter or a number.
 

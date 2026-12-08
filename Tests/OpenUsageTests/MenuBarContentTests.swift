@@ -58,7 +58,8 @@ final class MenuBarContentTests: XCTestCase {
 
     func testAFullMenuBarKeepsTheFirstCheckedReadingsInDashboardOrder() {
         let accounts = [DashboardAccount(personal, limit("Weekly", used: 10)), DashboardAccount(chatGPT, limit("Session", used: 96), limit("Other", used: 98))]
-        let result = strip(accounts, selected: ["claude@1.Weekly", "codex@1.Session"], width: 100)
+        // ChatGPT shows two readings, so it never shares Claude's column.
+        let result = strip(accounts, selected: ["claude@1.Weekly", "codex@1.Session", "codex@1.Other"], width: 100)
         XCTAssertEqual(visible(result).map(\.id), ["claude@1.Weekly"])
         XCTAssertTrue(result.accessibilityText.contains("Session 96%"))
     }
@@ -123,13 +124,14 @@ final class MenuBarContentTests: XCTestCase {
                     remaining("Other 5h", used: 0), remaining("Other Weekly", used: 0)),
         ]
         let selected = Set(accounts.flatMap(\.lines).map(\.id))
-        let full = strip(accounts, selected: selected, width: 164)
+        let room = MenuBarStripLayout.columns(for: strip(accounts, selected: selected)).reduce(0) { $0 + $1.totalWidth }
+        let full = strip(accounts, selected: selected, width: room)
         XCTAssertTrue(full.accessibilityText.contains("Other Weekly 100%"))
         let columns = MenuBarStripLayout.columns(for: full)
         XCTAssertEqual(columns.map { $0.items.map(\.value) }, [["100%"], ["89%", "97%"], ["100%", "100%"]])
         XCTAssertEqual(columns.compactMap(\.mark?.badge), ["RA", "RB"])
         let image = try XCTUnwrap(MenuBarStripRenderer.image(for: full))
-        XCTAssertLessThanOrEqual(image.size.width, 160)
+        XCTAssertLessThanOrEqual(image.size.width, room)
         XCTAssertLessThanOrEqual(image.size.height, 22)
 
         let narrow = strip(accounts, selected: selected, width: 110)
@@ -194,6 +196,52 @@ final class MenuBarContentTests: XCTestCase {
             XCTAssertEqual(shown, Array(ids.prefix(shown.count)))
             XCTAssertLessThanOrEqual(try XCTUnwrap(MenuBarStripRenderer.image(for: content)).size.width, CGFloat(width))
         }
+    }
+
+    func testNeighboringOneValueAccountsShareAColumnWithAMarkPerLine() {
+        let opencode = Provider(id: "opencode@1", kind: .opencodeGo)
+        let accounts = [
+            DashboardAccount(personal, limit("Weekly", used: 6)),
+            DashboardAccount(chatGPT, limit("Weekly", used: 5)),
+            DashboardAccount(opencode, limit("Session", used: 2), limit("Weekly", used: 44)),
+        ]
+        let columns = MenuBarStripLayout.columns(for: strip(accounts, selected: Set(accounts.flatMap(\.lines).map(\.id))))
+        XCTAssertEqual(columns.map { $0.items.map(\.provider.id) }, [[personal.id, chatGPT.id], [opencode.id, opencode.id]])
+        XCTAssertNil(columns[0].mark, "a shared column marks each line instead")
+        XCTAssertEqual(columns[0].lineMarks?.map(\.id), [personal.id, chatGPT.id])
+        XCTAssertEqual(columns[0].font.pointSize, 9)
+        XCTAssertEqual(columns[1].mark?.id, opencode.id)
+        XCTAssertNil(columns[1].lineMarks)
+    }
+
+    func testOnlyNeighborsWithOneValueEachShareAndAnOddOneStaysLarge() {
+        let opencode = Provider(id: "opencode@1", kind: .opencodeGo)
+        let accounts = [
+            DashboardAccount(personal, limit("Weekly", used: 6)),
+            DashboardAccount(opencode, limit("Session", used: 2), limit("Weekly", used: 44)),
+            DashboardAccount(chatGPT, limit("Weekly", used: 5)),
+        ]
+        let columns = MenuBarStripLayout.columns(for: strip(accounts, selected: Set(accounts.flatMap(\.lines).map(\.id))))
+        XCTAssertEqual(columns.map(\.items.count), [1, 2, 1])
+        XCTAssertTrue(columns.allSatisfy { $0.lineMarks == nil })
+        XCTAssertEqual(columns.map(\.font.pointSize), [12, 9, 12])
+    }
+
+    func testAccountsWithInitialsKeepTheirOwnMark() {
+        var first = personal, second = Provider(id: "claude@2", kind: .claude, accountLabel: "Work")
+        first.badge = "P"; second.badge = "W"
+        let accounts = [DashboardAccount(first, limit("Weekly", used: 6)), DashboardAccount(second, limit("Weekly", used: 9))]
+        let columns = MenuBarStripLayout.columns(for: strip(accounts, selected: Set(accounts.flatMap(\.lines).map(\.id))))
+        XCTAssertEqual(columns.map(\.items.count), [1, 1], "initials only read on the full-size mark")
+    }
+
+    func testAGaugeFollowsTheReadingAndABalanceHasNone() {
+        let account = DashboardAccount(personal, limit("Session", used: 30), remaining("Weekly", used: 75))
+        let items = strip([account], selected: Set(account.lines.map(\.id))).items
+        XCTAssertEqual(items.map(\.fraction), [0.3, 0.25])
+        XCTAssertEqual(items.map(\.usedFraction), [0.3, 0.75])
+        let balance = DashboardAccount(Provider(id: "openrouter", kind: .openrouter), WidgetData(title: "Balance", kind: .dollars, used: 12))
+        XCTAssertNil(strip([balance], selected: Set(balance.lines.map(\.id))).items.first?.fraction)
     }
 
     func testBalanceKeepsItsDollarValueAndFullAccessibleName() {

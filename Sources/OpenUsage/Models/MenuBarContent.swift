@@ -6,6 +6,10 @@ struct MenuBarContent: Equatable {
         let provider: Provider
         let label: String
         let value: String
+        /// How full the gauge beside the value is, following used or left. Nil for a reading without a limit.
+        var fraction: Double? = nil
+        /// How much of the limit is used, whatever the display mode. Drives the alert colors.
+        var usedFraction: Double? = nil
 
         var description: String { "\(provider.fullName) \(label) \(value)" }
     }
@@ -13,6 +17,7 @@ struct MenuBarContent: Equatable {
     var items: [Item] = []
     var updateAvailable = false
     var availableWidth: CGFloat = .infinity
+    var barColors = GaugeColors.monochrome
 
     var isEmpty: Bool { items.isEmpty }
 
@@ -52,7 +57,12 @@ enum MenuBarContentBuilder {
             let readings = account.lines.compactMap { line -> MenuBarContent.Item? in
                 guard line.isSelected(in: selected), include(line) else { return nil }
                 let data = line.data
-                return .init(id: line.id, provider: account.provider, label: data.title, value: data.menuBarValue)
+                let bounded = data.hasData && (data.limit ?? 0) > 0
+                return .init(
+                    id: line.id, provider: account.provider, label: data.title, value: data.menuBarValue,
+                    fraction: bounded ? data.fraction : nil,
+                    usedFraction: bounded ? data.limit.map { min(max(data.used / $0, 0), 1) } : nil
+                )
             }
             guard !readings.isEmpty else { continue }
             items.append(contentsOf: readings)

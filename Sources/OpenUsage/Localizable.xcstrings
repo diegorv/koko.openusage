@@ -424,6 +424,16 @@
         }
       }
     },
+    "Alerts Only" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅警示"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "zh-Hans" : {
@@ -566,6 +576,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "余额"
+          }
+        }
+      }
+    },
+    "Bar Color" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义颜色"
+          }
+        }
+      }
+    },
+    "Bar Colors" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进度条颜色"
           }
         }
       }
@@ -1056,6 +1086,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前用量不可用。"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义"
           }
         }
       }
@@ -1816,6 +1856,16 @@
         }
       }
     },
+    "Monochrome" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单色"
+          }
+        }
+      }
+    },
     "Month Through %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2472,6 +2522,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐私模式"
+          }
+        }
+      }
+    },
+    "Provider Colors" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务商颜色"
           }
         }
       }

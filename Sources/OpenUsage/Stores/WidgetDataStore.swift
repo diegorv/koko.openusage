@@ -20,6 +20,8 @@ final class WidgetDataStore {
     private static let priorityBurningFastKey = "priorityBurningFast"
     private static let priorityUseItOrLoseItKey = "priorityUseItOrLoseIt"
     private static let paceMarksKey = "paceMarks"
+    private static let menuBarBarColorsKey = "menuBarBarColors"
+    private static let menuBarCustomColorKey = "menuBarCustomColor"
     private static let slowProviderRefreshThreshold: TimeInterval = 10
     static let defaultProviderRefreshTimeout: TimeInterval = 120
 
@@ -62,6 +64,19 @@ final class WidgetDataStore {
         didSet { defaults.set(showsPaceMarks, forKey: Self.paceMarksKey) }
     }
 
+    var menuBarBarColors: MenuBarBarColors {
+        didSet { defaults.set(menuBarBarColors.rawValue, forKey: Self.menuBarBarColorsKey) }
+    }
+
+    /// The Custom bar color, as 0xRRGGBB.
+    var menuBarCustomColor: UInt32 {
+        didSet { defaults.set(Int(menuBarCustomColor), forKey: Self.menuBarCustomColorKey) }
+    }
+
+    var menuBarGaugeColors: GaugeColors {
+        GaugeColors(mode: menuBarBarColors, custom: menuBarCustomColor)
+    }
+
     /// The limits that were burning fast at their last reading, with their window's reset. See `BurningFast`.
     private(set) var burningFastWindows: [String: Date] = [:]
 
@@ -95,6 +110,9 @@ final class WidgetDataStore {
         self.showsBurningFast = defaults.bool(forKey: Self.priorityBurningFastKey, default: true)
         self.showsUseItOrLoseIt = defaults.bool(forKey: Self.priorityUseItOrLoseItKey, default: true)
         self.showsPaceMarks = defaults.bool(forKey: Self.paceMarksKey, default: false)
+        self.menuBarBarColors = defaults.enumValue(forKey: Self.menuBarBarColorsKey, default: .monochrome)
+        self.menuBarCustomColor = (defaults.object(forKey: Self.menuBarCustomColorKey) as? Int)
+            .map { UInt32(truncatingIfNeeded: $0) & 0xFFFFFF } ?? GaugeColors.defaultCustom
         self.snapshots = cache.load(for: registry.providers)
         for (id, snapshot) in snapshots { providersByID[id]?.restore(snapshot) }
     }

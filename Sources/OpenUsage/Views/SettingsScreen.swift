@@ -111,6 +111,13 @@ struct SettingsScreen: View {
         Section("Menu Bar") {
             picker("Max Accounts Shown", selection: $layout.menuBarLimit, options: MenuBarLimit.allCases.map { ($0, $0.label) })
             Toggle("Show Priority Only", isOn: $layout.menuBarPriorityOnly)
+            picker("Bar Colors", selection: $dataStore.menuBarBarColors, options: MenuBarBarColors.allCases.map { ($0, $0.label) })
+            if dataStore.menuBarBarColors == .custom {
+                ColorPicker("Bar Color", selection: Binding(
+                    get: { GaugeColors.color(dataStore.menuBarCustomColor) },
+                    set: { dataStore.menuBarCustomColor = GaugeColors.value(of: $0) }
+                ), supportsOpacity: false)
+            }
         }
         Section {
             ForEach(ProviderKind.unifiable, id: \.self) { kind in

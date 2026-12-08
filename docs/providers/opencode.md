@@ -24,7 +24,9 @@ subscription), the cap meters are hidden and you'll just see the spend tiles.
 
 Use OpenCode as usual. OpenUsage reads the `opencode-go` API key from OpenCode's local data directory
 (`~/.local/share/opencode`, or `$OPENCODE_DATA_DIR` / `$XDG_DATA_HOME` if you've set them) and sends it
-as a Bearer token to the usage API. OpenCode 2 keeps that key in its local databases; OpenCode 1 keeps
+as a Bearer token to the usage API. If you signed in with **OpenCode account** (`opencode auth login` →
+OpenCode → OpenCode account, OpenCode 2.4+), there's no `opencode-go` key: OpenUsage uses that login's
+access token instead, and a Go key wins when both are present. OpenCode 2 keeps that key in its local databases; OpenCode 1 keeps
 it in `auth.json`. Once OpenCode 2 has moved your logins into its databases, OpenUsage ignores that
 file. OpenCode 1 keeps using `auth.json`, even though recent 1.x versions already create the empty
 database table. Logging out of Go in OpenCode 2 is respected. There's no login prompt and no token
@@ -54,7 +56,8 @@ still read 0% because less than 1% has been used.
 ## Troubleshooting
 
 - **No Session / Weekly / Monthly meters** — those are Go-plan windows. You'll see them when you're
-  logged into OpenCode Go and the key has an active subscription.
+  logged into OpenCode Go (a Go key, or an OpenCode account login) and the account has an active
+  subscription.
   Zen-only users see the spend tiles instead.
 - **"OpenCode Go key was rejected"** — the local key was not accepted. Log into OpenCode Go again. If
   you have local usage, the spend tiles still show; only the Go meters are hidden. The same applies
@@ -71,8 +74,8 @@ still read 0% because less than 1% has been used.
 
 ## Under the hood
 
-Go windows: `GET https://opencode.ai/zen/go/v1/usage` with the `opencode-go` key as `Authorization:
-Bearer …`. The response is `{ usage: { rolling, weekly, monthly } }`, each with `percent` and
+Go windows: `GET https://opencode.ai/zen/go/v1/usage` with the `opencode-go` key (or the current
+`opencode` credential's OAuth `access` token) as `Authorization: Bearer …`. The response is `{ usage: { rolling, weekly, monthly } }`, each with `percent` and
 `resetsAt`. A 401 is a rejected key; a 403 `EntitlementError` means no Go subscription.
 
 Spend tiles and trend: assistant-message `cost` and token fields from every `opencode*.db` in the data

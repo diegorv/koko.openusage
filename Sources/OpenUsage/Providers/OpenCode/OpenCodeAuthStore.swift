@@ -28,13 +28,23 @@ struct OpenCodeAuthStore: Sendable {
         LIMIT 1;
         """
 
-    /// The current `opencode-go` API key of one database, in the same order as the `openai` row.
+    /// The Bearer token for the Go usage endpoint from one database: the current `opencode-go` API key,
+    /// else the access token of the current `opencode` row when it is the "OpenCode account" OAuth
+    /// login (OpenCode 2.4+), which the endpoint also accepts. A Zen API key under `opencode` has no
+    /// Go meters. Rows are picked in the same order as the `openai` row, before the type is checked.
     static let credentialSQLGoKey = """
-        SELECT json_extract(value,'$.key')
-        FROM credential
-        WHERE integration_id = 'opencode-go' AND (active IS NULL OR active = 1)
-        ORDER BY active DESC, time_updated DESC, id DESC
-        LIMIT 1;
+        SELECT COALESCE(
+          (SELECT NULLIF(trim(json_extract(value,'$.key')), '')
+           FROM credential
+           WHERE integration_id = 'opencode-go' AND (active IS NULL OR active = 1)
+           ORDER BY active DESC, time_updated DESC, id DESC
+           LIMIT 1),
+          (SELECT CASE WHEN json_extract(value,'$.type') = 'oauth' THEN json_extract(value,'$.access') END
+           FROM credential
+           WHERE integration_id = 'opencode' AND (active IS NULL OR active = 1)
+           ORDER BY active DESC, time_updated DESC, id DESC
+           LIMIT 1)
+        );
         """
 
     static let credentialsImportedSQL = "SELECT 1 FROM migration WHERE id = '20260805200742_import_legacy_credentials' LIMIT 1;"
@@ -61,7 +71,8 @@ struct OpenCodeAuthStore: Sendable {
         OpenCodePaths.authFilePath(dataDirectory: dataDirectory)
     }
 
-    /// The non-empty `opencode-go` API key, or `nil` when the user has not logged into OpenCode Go.
+    /// The non-empty `opencode-go` API key (or, in OpenCode 2.4+, the "OpenCode account" OAuth token),
+    /// or `nil` when the user has not logged into OpenCode Go.
     /// OpenCode 2 keeps it in each channel database's `credential` table; the first database holding
     /// a key wins. `auth.json` stays live until OpenCode 2 imports it into a database; after that, a
     /// logout must not be revived by the file. Reads only the `opencode-go` entry, tolerant of

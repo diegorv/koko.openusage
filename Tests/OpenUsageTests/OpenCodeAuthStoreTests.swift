@@ -107,6 +107,43 @@ final class OpenCodeAuthStoreTests: XCTestCase {
         }
     }
 
+    /// OpenCode 2.4's "OpenCode account" device login stores an OAuth row under `opencode`, not an
+    /// `opencode-go` key; its access token is accepted by the Go usage endpoint. Rows mirror v2.4.6.
+    func testOpenCodeAccountLoginSuppliesTheGoTokenOnARealDatabase() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("opencode.db").path
+        let sqlite = SQLiteCLIAccessor()
+        func account(_ access: String) -> String {
+            #"{"type":"oauth","methodID":"device","refresh":"rt_x","access":"\#(access)","expires":1799999999999,"metadata":{"accountID":"acc_1"}}"#
+        }
+        try sqlite.execute(path: path, sql: """
+            CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, label TEXT, value TEXT,
+              connector_id TEXT, method_id TEXT, active INTEGER, time_created INTEGER, time_updated INTEGER);
+            CREATE TABLE migration (id TEXT PRIMARY KEY, time_completed INTEGER);
+            INSERT INTO migration VALUES ('20260805200742_import_legacy_credentials',1);
+            INSERT INTO credential VALUES ('c1','moonshotai','API key','{"type":"api","key":"sk-moon"}',NULL,NULL,NULL,1,1);
+            INSERT INTO credential VALUES ('c2','opencode','Default','\(account("st_old"))',NULL,NULL,0,1,2);
+            INSERT INTO credential VALUES ('c3','opencode','Default','\(account("st_live"))',NULL,NULL,1,1,2);
+            """)
+        let store = openCodeAuthStore(files: FakeFiles(), sqlite: sqlite, databasePaths: [path])
+        XCTAssertEqual(try store.goAPIKey(), "st_live")
+
+        // A Go API key, when present, still wins over the account login.
+        try sqlite.execute(path: path, sql: """
+            INSERT INTO credential VALUES ('c4','opencode-go','default','{"type":"api","key":"oc_sk_go"}',NULL,NULL,1,1,1);
+            """)
+        XCTAssertEqual(try store.goAPIKey(), "oc_sk_go")
+
+        // A Zen API key under `opencode` is not an account login and has no Go meters.
+        try sqlite.execute(path: path, sql: """
+            DELETE FROM credential WHERE integration_id IN ('opencode-go','opencode');
+            INSERT INTO credential VALUES ('c5','opencode','Zen','{"type":"api","key":"sk-zen"}',NULL,NULL,1,1,1);
+            """)
+        XCTAssertNil(try store.goAPIKey())
+    }
+
     func testReadsGoKey() throws {
         XCTAssertEqual(try store(#"{"opencode-go":{"type":"api","key":"sk-abc"}}"#).goAPIKey(), "sk-abc")
     }

@@ -27,6 +27,8 @@ When two or more accounts of one provider are on (for example two Claude logins)
 Settings → Appearance → Icon Style:
 
 - **Text** — provider icon plus values; two starred metrics from the same provider stack as a labeled pair.
+  Two neighboring providers that each show one value share one stacked item, with a small icon on each
+  line (for example Claude and Codex with only Weekly starred), so the strip stays narrow.
 - **Bars** — a compact glyph containing the first four starred metrics that have a limit (metrics without limits only appear in Text style).
 
 In Text style, every value with a limit gets a small five-segment gauge beside it (each segment is

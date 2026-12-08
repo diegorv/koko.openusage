@@ -107,6 +107,46 @@ final class MenuBarContentTests: XCTestCase {
         XCTAssertEqual(content.groups[0].metrics.map(\.value), ["67%", "$12K", "412", "$42"])
     }
 
+    func testNeighboringSingleMetricProvidersShareOneStackedSlot() {
+        let content = MenuBarContentBuilder.build(
+            groups: [
+                group("claude", percent("claude.weekly", "Weekly", 5)),
+                group("codex", percent("codex.weekly", "Weekly", 5)),
+                group("opencode", percent("opencode.session", "Session", 2), percent("opencode.weekly", "Weekly", 44))
+            ],
+            data: { descriptor, _ in descriptor.sample }
+        )
+        XCTAssertEqual(slotIDs(content), [["claude", "codex"], ["opencode"]])
+    }
+
+    func testOnlyNeighborsPairAndAnOddOneStaysAlone() {
+        let content = MenuBarContentBuilder.build(
+            groups: [
+                group("a", percent("a.m", "M", 1)),
+                group("b", percent("b.m1", "M1", 1), percent("b.m2", "M2", 2)),
+                group("c", percent("c.m", "M", 1)),
+                group("d", percent("d.m", "M", 1)),
+                group("e", percent("e.m", "M", 1))
+            ],
+            data: { descriptor, _ in descriptor.sample }
+        )
+        // `a` has no single-metric neighbor; c+d pair in order and `e` is left over.
+        XCTAssertEqual(slotIDs(content), [["a"], ["b"], ["c", "d"], ["e"]])
+    }
+
+    func testAProviderWhosePinLacksDataPairsByWhatItShows() {
+        // `a` pins two, but one has no data: it shows one value, so it pairs with `b`.
+        let content = MenuBarContentBuilder.build(
+            groups: [group("a", percent("a.m", "M", 1), noDataPercent("a.nd", "ND")), group("b", percent("b.m", "M", 1))],
+            data: { descriptor, _ in descriptor.sample }
+        )
+        XCTAssertEqual(slotIDs(content), [["a", "b"]])
+    }
+
+    private func slotIDs(_ content: MenuBarContent) -> [[String]] {
+        content.slots.map { $0.map(\.providerID) }
+    }
+
     // Compact-notation rules for tray values (abbreviation, decimal rounding) are pinned exactly in
     // MetricFormatterTests — the strip only relays MetricFormatter output.
 

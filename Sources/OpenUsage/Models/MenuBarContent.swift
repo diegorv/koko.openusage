@@ -2,7 +2,7 @@ import Foundation
 
 /// Resolved, ordered, capped data for the menu-bar strip, built from the pinned metrics and their live
 /// values. The renderers consume this: `groups` drives the Text style (one segment per pinned provider,
-/// each with its 1–2 pinned metrics), `bars` drives the Bars style (the first four bounded metrics — any
+/// each with its 1–2 pinned metrics, or two one-value providers stacked — see `slots`), `bars` drives the Bars style (the first four bounded metrics — any
 /// with a fill, not just percentages — in order). `isEmpty` means render the plain app icon.
 struct MenuBarContent: Equatable {
     /// One resolved pinned metric.
@@ -30,6 +30,25 @@ struct MenuBarContent: Equatable {
     let groups: [Group]
     /// Bounded metrics (those with a fill) for the Bars style, flattened in order and capped to four.
     let bars: [Metric]
+
+    /// The Text strip's segments: each is one provider, or two neighboring providers that show one
+    /// value each, stacked into one two-line segment (like a provider with two values) so the strip
+    /// stays narrow. Pairs form left to right in `groups` order; a leftover single stays alone.
+    var slots: [[Group]] {
+        var slots: [[Group]] = []
+        var index = groups.startIndex
+        while index < groups.endIndex {
+            let next = index + 1
+            if groups[index].metrics.count == 1, next < groups.endIndex, groups[next].metrics.count == 1 {
+                slots.append([groups[index], groups[next]])
+                index += 2
+            } else {
+                slots.append([groups[index]])
+                index += 1
+            }
+        }
+        return slots
+    }
 
     /// Nothing is pinned, every pinned provider is disabled, or no pinned metric has data yet — the
     /// menu bar falls back to the app icon.

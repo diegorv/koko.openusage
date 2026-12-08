@@ -32,11 +32,16 @@ be detected, so use the copy button to share a picture.
 
 ## Anonymous telemetry
 
-| Data | When | Can you turn it off? |
-| --- | --- | --- |
-| App use ping | Once per local day | No |
-| Crash reports | The launch after a crash | No |
-| Provider account counts | Once per active install per local day | Yes |
+In this fork, telemetry is **off by default** and sends nothing until you turn on **Settings →
+Advanced → Privacy → Help Make OpenUsage Better**. That one switch covers everything below. With it
+off, the analytics library isn't even started, so crash reports can't go out either. A change to the
+switch takes full effect from the next launch.
+
+| Data | When (only with the switch on) |
+| --- | --- |
+| App use ping | Once per local day |
+| Crash reports | The launch after a crash |
+| Provider account counts | Once per active install per local day |
 
 - The **app use** ping says the app was active today, with the app and macOS version, which providers
   you have accounts for, and which metrics they have. Metric ids name the provider and metric
@@ -47,9 +52,7 @@ be detected, so use the copy button to share a picture.
   It also holds the app and macOS version.
 - **Provider account counts** say how many accounts are configured for each provider, split between
   direct accounts and accounts imported from CLIProxyAPI. They use the same random install id as the
-  app use ping and don't report refresh activity. Turn them off in **Settings → Advanced → Privacy →
-  Help Make OpenUsage Better**. They are on by default for new installs, and existing installs keep their
-  stored choice.
+  app use ping and don't report refresh activity.
 - Every event above also carries what the analytics library adds on its own: the Mac model, the screen
   size and network reachability when known, your language, and your time zone.
 - The app use ping and provider account counts never include account names, emails, credentials, usage

@@ -13,6 +13,7 @@ final class ContainerTelemetryTests: XCTestCase {
         let sink = RecordingTelemetrySink()
         let container = AppContainer.forTesting(accounts: accounts, defaults: defaults, telemetry: sink)
         let recorder = container.telemetry
+        recorder.setEnabled(true)
 
         recorder.tick()
         let active = sink.events(named: "app_daily_active")

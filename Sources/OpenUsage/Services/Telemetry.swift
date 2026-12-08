@@ -7,6 +7,13 @@ protocol TelemetrySink: AnyObject {
     func flush()
 }
 
+/// Sends nothing: the sink for a launch with telemetry off.
+@MainActor
+final class NoopTelemetrySink: TelemetrySink {
+    func capture(_ event: String, _ properties: [String: Any]) {}
+    func flush() {}
+}
+
 @MainActor
 final class PostHogTelemetrySink: TelemetrySink {
     /// The project token baked into the build: a client-side, write-only key that ships in every

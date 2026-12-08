@@ -13,6 +13,7 @@ final class TelemetryRecorderTests: XCTestCase {
         let defaults = isolatedDefaults()
         var clock = day(25)
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
+        recorder.setEnabled(true)
         recorder.tick()
         recorder.tick()
 
@@ -35,65 +36,45 @@ final class TelemetryRecorderTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(latest["providers"] as? [[String: Any]]).isEmpty)
     }
 
-    func testDailyActiveEmitsOncePerDayRegardlessOfAnalyticsOptOut() {
-        for analyticsEnabled in [true, false] {
-            let sink = RecordingTelemetrySink()
-            let defaults = isolatedDefaults()
-            var clock = day(25)
-            let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { clock })
-
-            if !analyticsEnabled {
-                recorder.setEnabled(false)
-                XCTAssertFalse(recorder.isEnabled, "optional-analytics opt-out must persist")
-            }
-
-            recorder.tick()
-            recorder.tick()
-
-            let active = sink.events(named: "app_daily_active")
-            XCTAssertEqual(active.count, 1)
-            XCTAssertEqual(active[0]["install_id"] as? String, recorder.installID)
-            XCTAssertEqual(active[0]["enabled_providers"] as? [String], ["claude", "codex"])
-            XCTAssertNil(active[0]["pinned_metric_ids"])
-            XCTAssertNil(active[0]["expanded_metric_ids"])
-            XCTAssertNil(active[0]["menu_bar_style"])
-
-            clock = day(26)
-            recorder.tick()
-            XCTAssertEqual(sink.events(named: "app_daily_active").count, 2)
-            XCTAssertEqual(
-                sink.events(named: "provider_accounts_daily").count, analyticsEnabled ? 2 : 0,
-                "the recorder must not emit optional analytics while disabled"
-            )
-            XCTAssertEqual(recorder.isEnabled, analyticsEnabled, "optional-analytics opt-out must persist")
-        }
+    func testTelemetryStartsOffAndSendsNothing() {
+        let sink = RecordingTelemetrySink()
+        let recorder = TelemetryRecorder(sink: sink, defaults: isolatedDefaults(), snapshot: { self.snapshot }, now: { self.day(25) })
+        XCTAssertFalse(recorder.isEnabled, "a fresh install must not share anything")
+        recorder.tick()
+        XCTAssertTrue(sink.events.isEmpty, "the daily ping must not go out while telemetry is off")
     }
 
-    func testProviderAccountsCanStartAfterTheDailyPingWithoutSendingTwice() {
+    func testTurningTelemetryOffStopsTheDailyPingToo() {
         let sink = RecordingTelemetrySink()
-        let defaults = isolatedDefaults()
-        let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
-        recorder.setEnabled(false)
-        recorder.tick()
-        XCTAssertEqual(sink.events.map(\.name), ["app_daily_active"])
-        recorder.setEnabled(true)
-        recorder.tick()
-        recorder.setEnabled(false)
+        var clock = day(25)
+        let recorder = TelemetryRecorder(sink: sink, defaults: isolatedDefaults(), snapshot: { self.snapshot }, now: { clock })
         recorder.setEnabled(true)
         recorder.tick()
         XCTAssertEqual(sink.events.map(\.name), ["app_daily_active", "provider_accounts_daily"])
+        let active = sink.events(named: "app_daily_active")
+        XCTAssertEqual(active[0]["install_id"] as? String, recorder.installID)
+        XCTAssertEqual(active[0]["enabled_providers"] as? [String], ["claude", "codex"])
+
+        recorder.setEnabled(false)
+        clock = day(26)
+        recorder.tick()
+        XCTAssertEqual(sink.events.count, 2, "nothing more goes out once telemetry is turned off")
+        XCTAssertFalse(recorder.isEnabled, "the opt-out must persist")
     }
 
-    func testExistingAnalyticsOptOutIsNotFlippedOn() {
+    func testAStoredOptOutIsNotFlippedOn() {
         let defaults = isolatedDefaults()
         defaults.set(false, forKey: "enabled")
         let sink = RecordingTelemetrySink()
         let recorder = TelemetryRecorder(sink: sink, defaults: defaults, snapshot: { self.snapshot }, now: { self.day(25) })
-        XCTAssertFalse(recorder.isEnabled, "stored analytics-off must survive a new recorder")
-        recorder.tick()
-        XCTAssertEqual(sink.events(named: "app_daily_active").count, 1)
-        XCTAssertTrue(sink.events(named: "provider_accounts_daily").isEmpty)
         XCTAssertFalse(recorder.isEnabled)
+        recorder.tick()
+        XCTAssertTrue(sink.events.isEmpty)
+    }
+
+    func testTheLaunchSinkStartsPostHogOnlyWhenTelemetryIsOn() {
+        // PostHog's own crash autocapture arms when its SDK is set up, so a disabled launch must not create it.
+        XCTAssertTrue(TelemetryRecorder.launchSink(enabled: false) is NoopTelemetrySink)
     }
 
     private func day(_ d: Int) -> Date {

@@ -54,7 +54,18 @@ final class TelemetryRecorder {
         self.now = now
     }
 
-    var isEnabled: Bool { defaults.bool(forKey: Self.enabledKey, default: true) }
+    /// Off until the user turns it on: this fork shares nothing by default, the daily ping included.
+    var isEnabled: Bool { Self.isEnabled(in: defaults) }
+
+    static func isEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: enabledKey, default: false)
+    }
+
+    /// PostHog arms its crash autocapture as soon as its SDK is set up, so a launch with telemetry off
+    /// never creates it. Turning telemetry on takes effect from the next launch.
+    static func launchSink(enabled: Bool) -> any TelemetrySink {
+        enabled ? PostHogTelemetrySink() : NoopTelemetrySink()
+    }
 
     func setEnabled(_ enabled: Bool) {
         guard isEnabled != enabled else { return }
@@ -70,9 +81,10 @@ final class TelemetryRecorder {
     }
 
     func tick() {
+        guard isEnabled else { return }
         let today = Self.dayString(now())
         let sendActive = defaults.string(forKey: Self.activeDayKey) != today
-        let sendProviderAccounts = isEnabled && defaults.string(forKey: Self.providerAccountsDayKey) != today
+        let sendProviderAccounts = defaults.string(forKey: Self.providerAccountsDayKey) != today
         guard sendActive || sendProviderAccounts else { return }
         let config = snapshot()
 

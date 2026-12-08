@@ -42,7 +42,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         AppearanceSetting.applyCurrent()
         if singleInstanceLock != nil { AntigravityCLI().recoverInterruptedSignIns(defaults: .standard) }
-        let container = AppContainer(telemetry: PostHogTelemetrySink(), telemetryDefaults: TelemetryRecorder.suite)
+        let telemetryDefaults = TelemetryRecorder.suite
+        let sink = TelemetryRecorder.launchSink(enabled: TelemetryRecorder.isEnabled(in: telemetryDefaults))
+        let container = AppContainer(telemetry: sink, telemetryDefaults: telemetryDefaults)
         self.container = container
         container.startRefreshing()
         Task { await APIKeyV1Files.importOnce(into: container.accounts) }
